@@ -50,16 +50,13 @@ object FileOps {
             )
         }
         return when (sort) {
-            SortMode.NAME -> items.sortedWith(itemComparator) { it.name.lowercase(Locale.ROOT) }
-            SortMode.NAME_DESC -> items.sortedWith(itemComparator) { it.name.lowercase(Locale.ROOT) }.reversed()
+            SortMode.NAME -> items.sortedWith(compareBy<Item> { !it.isDir }.thenBy { it.name.lowercase(Locale.ROOT) })
+            SortMode.NAME_DESC -> items.sortedWith(compareBy<Item> { !it.isDir }.thenByDescending { it.name.lowercase(Locale.ROOT) })
             SortMode.SIZE -> items.sortedWith(compareBy<Item> { !it.isDir }.thenByDescending { it.size })
             SortMode.DATE -> items.sortedWith(compareBy<Item> { !it.isDir }.thenByDescending { it.modified })
             SortMode.TYPE -> items.sortedWith(compareBy<Item> { !it.isDir }.thenBy { it.ext }.thenBy { it.name.lowercase(Locale.ROOT) })
         }
     }
-
-    private fun itemComparator(key: (Item) -> String): Comparator<Item> =
-        compareBy<Item> { !it.isDir }.thenBy { key(it) }
 
     fun formatSize(bytes: Long): String {
         if (bytes < 0) return "—"

@@ -12,6 +12,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -342,6 +343,22 @@ fun FileExplorerScreen(
         onOpenInTerminal(cmd)
     }
 
+    fun toggleSelection(item: FileOps.Item) {
+        val path = item.file.absolutePath
+        selected = if (path in selected) selected - path else selected + path
+    }
+
+    fun handleItemTap(item: FileOps.Item) {
+        val path = item.file.absolutePath
+        if (selected.isNotEmpty()) {
+            toggleSelection(item)
+        } else if (item.isDir) {
+            navigateTo(item.file)
+        } else {
+            openFile(item.file)
+        }
+    }
+
     fun executePaste(files: List<File>, cut: Boolean, dest: File, mode: PasteMode) {
         val total = files.sumOf { if (it.isDirectory) -1L else it.length() }
         val knownTotal = if (files.any { it.isDirectory }) -1L else total
@@ -540,7 +557,7 @@ fun FileExplorerScreen(
                         Surface(
                             shape = MaterialTheme.shapes.large,
                             color = if (isCurrent) MaterialTheme.colorScheme.primaryContainer
-                            else MaterialTheme.colorScheme.transparent,
+                            else Color.Transparent,
                             modifier = Modifier.clickable {
                                 if (!isCurrent) navigateTo(seg)
                             }
@@ -1098,21 +1115,6 @@ fun FileExplorerScreen(
         )
     }
 
-    fun toggleSelection(item: FileOps.Item) {
-        val path = item.file.absolutePath
-        selected = if (path in selected) selected - path else selected + path
-    }
-
-    fun handleItemTap(item: FileOps.Item) {
-        val path = item.file.absolutePath
-        if (selected.isNotEmpty()) {
-            toggleSelection(item)
-        } else if (item.isDir) {
-            navigateTo(item.file)
-        } else {
-            openFile(item.file)
-        }
-    }
 }
 
 // =====================================================================
