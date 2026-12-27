@@ -437,7 +437,10 @@ class TerminalEmulator(initialCols: Int = 80, initialRows: Int = 24) {
             'J' -> eraseInDisplay(p(0, 0))
             'K' -> eraseInLine(p(0, 0))
             'L' -> insertLines(count())
-            'M, scrollBottom, count())
+            'M' -> deleteLines(count())
+            'P' -> deleteChars(count())
+            'S' -> scrollUpRegion(scrollTop, scrollBottom, count())
+            'T' -> scrollDownRegion(scrollTop, scrollBottom, count())
             'X' -> eraseChars(count())
             'Z' -> cursorX = maxOf(0, cursorX - count() * 8)
             'a' -> cursorX = (cursorX + count()).coerceAtMost(cols - 1)
@@ -839,14 +842,6 @@ class TerminalEmulator(initialCols: Int = 80, initialRows: Int = 24) {
                 cp in 0x1F300..0x1F64F ||
                 cp in 0x1F680..0x1F6FF ||
                 cp in 0x1F900..0x1F9FF ||
-                cp in 0x1FA70..0x1FAFF ||
-                cp in 0x20000..0x2FFFD ||
-                cp in 0x30000..0x3FFFD
-            ) 2 else 1
-        }
-    }
-}
-00..0x1F9FF ||
                 cp in 0x1FA70..0x1FAFF ||
                 cp in 0x20000..0x2FFFD ||
                 cp in 0x30000..0x3FFFD
