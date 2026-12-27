@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- diretorio privado do app -->
+    <files-path name="files" path="." />
+    <cache-path name="cache" path="." />
+    <!-- armazenamento compartilhado inteiro (para abrir/compartilhar via explorador) -->
+    <external-path name="external" path="." />
+    <external-files-path name="extfiles" path="." />
+    <external-cache-path name="extcache" path="." />
+    <!-- qualquer caminho absoluto acessivel pelo processo -->
+    <root-path name="root" path="/" />
+</paths>
