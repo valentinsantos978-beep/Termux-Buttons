@@ -60,7 +60,7 @@ jobs:
           code=$?
           tail -n 120 build.log
           if [ $code -ne 0 ]; then
-            grep -E "^e: |error:|FAILED|What went wrong" build.log | head -n 60 | while IFS= read -r line; do echo "::error::$line"; done
+            grep -E "^e: |error:|FAILED|What went wrong" build.log | head -n 12 | while IFS= read -r line; do echo "::error::$line"; done
           fi
           exit $code
 

@@ -400,7 +400,9 @@ fun FileExplorerScreen(
         }
         val conflicts = files.filter {
             val target = File(dest, it.name)
-            target.exists() &&         if (conflicts.isEmpty()) {
+            target.exists() && target.canonicalPath != it.canonicalPath
+        }
+        if (conflicts.isEmpty()) {
             executePaste(files, clipboardState.cut, dest, PasteMode.AUTO_RENAME)
         } else {
             pendingPaste = PendingPaste(files, clipboardState.cut, dest, conflicts)
