@@ -33,6 +33,7 @@ class TerminalView(context: Context, val emulator: TerminalEmulator) : android.v
     var onSelectionChanged: ((String?) -> Unit)? = null
     var onGeometryChanged: ((cols: Int, rows: Int) -> Unit)? = null
     var onModifiersCleared: (() -> Unit)? = null
+    var onFontSizePinched: ((Float) -> Unit)? = null
 
     @Volatile
     var ctrlActive: Boolean = false
@@ -108,7 +109,9 @@ class TerminalView(context: Context, val emulator: TerminalEmulator) : android.v
 
     private val scaleDetector = ScaleGestureDetector(context, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
         override fun onScale(detector: ScaleGestureDetector): Boolean {
-            setFontSizeSp((fontSizeSp * detector.scaleFactor).coerceIn(9f, 26f))
+            val newSize = (fontSizeSp * detector.scaleFactor).coerceIn(9f, 26f)
+            setFontSizeSp(newSize)
+            onFontSizePinched?.invoke(newSize)
             return true
         }
     })

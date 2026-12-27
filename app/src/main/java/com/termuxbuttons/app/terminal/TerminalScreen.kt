@@ -23,11 +23,18 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Keyboard
+import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.PowerSettingsNew
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -75,6 +82,9 @@ fun TerminalScreen(
     var ctrlOn by remember { mutableStateOf(false) }
     var altOn by remember { mutableStateOf(false) }
     var distroReady by remember { mutableStateOf(DistroManager.isInstalled(context)) }
+    var showSessionInfo by remember { mutableStateOf(false) }
+    var showReinstallConfirm by remember { mutableStateOf(false) }
+    var statusMenuOpen by remember { mutableStateOf(false) }
     var installing by remember { mutableStateOf(false) }
     var installMessage by remember { mutableStateOf("") }
 
@@ -88,6 +98,7 @@ fun TerminalScreen(
                 ctrlOn = false
                 altOn = false
             }
+            onFontSizePinched = { newSize -> onFontSizeChange(newSize) }
         }
     }
     // novos bytes vindos do shell invalidam o desenho (thread-safe via post)
@@ -101,7 +112,9 @@ fun TerminalScreen(
         installMessage = "Preparando a mini-distro..."
         scope.launch {
             val ok = withContext(Dispatchers.IO) {
-                DistroManager.ensureInstalled(context) { msg -> installMessage = msg }
+                val installed = DistroManager.ensureInstalled(context) { msg -> installMessage = msg }
+                if (installed) DistroManager.busyboxWorks(context)
+                installed
             }
             distroReady = ok
             installing = false
@@ -134,71 +147,126 @@ fun TerminalScreen(
             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Row(
-                Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    Modifier
-                        .size(12.dp)
-                        .clip(CircleShape)
-                        .background(if (session.running) Color(0xFF22C55E) else Color(0xFFEF4444))
-                )
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        text = when {
-                            installing -> "Instalando a mini-distro..."
-                            session.running && distroReady -> "Mini-distro ativa • BusyBox sh"
-                            session.running -> "Shell do Android ativo"
-                            else -> "Sessão encerrada"
-                        },
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1
+            Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 6.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier
+                            .size(12.dp)
+                            .clip(CircleShape)
+                            .background(if (session.running) Color(0xFF22C55E) else Color(0xFFEF4444))
                     )
-                    Text(
-                        text = when {
-                            installing -> installMessage.ifEmpty { "Aguarde..." }
-                            session.running -> "HOME e PREFIX dentro do app • digite pkg help"
-                            session.loadError != null -> session.loadError ?: ""
-                            else -> "Toque em reiniciar para abrir outro terminal"
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1
-                    )
-                }
-                if (!distroReady && !installing) {
-                    TextButton(onClick = { ensureDistroAndStart() }) { Text("Instalar distro") }
-                }
-                IconButton(onClick = {
-                    scope.launch(Dispatchers.IO) { session.restart() }
-                    showMessage("Terminal reiniciado")
-                }) {
-                    Icon(Icons.Filled.Refresh, contentDescription = "Reiniciar sessão")
-                }
-                IconButton(onClick = {
-                    session.clearScreen()
-                    terminalView.scrollToBottom()
-                }) {
-                    Icon(Icons.Filled.DeleteSweep, contentDescription = "Limpar tela")
-                }
-                IconButton(onClick = {
-                    val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
-                    val clip = cm?.primaryClip?.takeIf { it.itemCount > 0 }
-                        ?.getItemAt(0)?.coerceToText(context)?.toString()
-                    if (clip.isNullOrEmpty()) {
-                        showMessage("Area de transferência vazia")
-                    } else {
-                        terminalView.pasteText(clip)
-                        showMessage("Texto colado no terminal")
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = when {
+                                installing -> "Instalando a mini-distro..."
+                                session.running && distroReady -> "Mini-distro ativa • ${session.shellLabel}"
+                                session.running -> "Shell do Android ativo"
+                                else -> "Sessão encerrada"
+                            },
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
+                        )
+                        Text(
+                            text = when {
+                                installing -> installMessage.ifEmpty { "Aguarde..." }
+                                session.running -> "HOME e PREFIX dentro do app • digite pkg help"
+                                session.loadError != null -> session.loadError ?: ""
+                                else -> "Toque em reiniciar para abrir outro terminal"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1
+                        )
                     }
-                }) {
-                    Icon(Icons.Filled.ContentPaste, contentDescription = "Colar")
                 }
-                IconButton(onClick = { terminalView.showSoftKeyboard() }) {
-                    Icon(Icons.Filled.Keyboard, contentDescription = "Abrir teclado")
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (!distroReady && !installing) {
+                        TextButton(onClick = { ensureDistroAndStart() }) { Text("Instalar distro") }
+                    }
+                    IconButton(onClick = {
+                        scope.launch(Dispatchers.IO) { session.restart() }
+                        showMessage("Terminal reiniciado")
+                    }) {
+                        Icon(Icons.Filled.Refresh, contentDescription = "Reiniciar sessão")
+                    }
+                    IconButton(onClick = {
+                        session.clearScreen()
+                        terminalView.scrollToBottom()
+                    }) {
+                        Icon(Icons.Filled.DeleteSweep, contentDescription = "Limpar tela")
+                    }
+                    IconButton(onClick = {
+                        val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                        val clip = cm?.primaryClip?.takeIf { it.itemCount > 0 }
+                            ?.getItemAt(0)?.coerceToText(context)?.toString()
+                        if (clip.isNullOrEmpty()) {
+                            showMessage("Area de transferência vazia")
+                        } else {
+                            terminalView.pasteText(clip)
+                            showMessage("Texto colado no terminal")
+                        }
+                    }) {
+                        Icon(Icons.Filled.ContentPaste, contentDescription = "Colar")
+                    }
+                    IconButton(onClick = { terminalView.showSoftKeyboard() }) {
+                        Icon(Icons.Filled.Keyboard, contentDescription = "Abrir teclado")
+                    }
+                    TextButton(onClick = { onFontSizeChange(fontSizeSp - 1f) }) {
+                        Text("A-", fontWeight = FontWeight.Bold)
+                    }
+                    TextButton(onClick = { onFontSizeChange(fontSizeSp + 1f) }) {
+                        Text("A+", fontWeight = FontWeight.Bold)
+                    }
+                    Spacer(Modifier.weight(1f))
+                    Box {
+                        IconButton(onClick = { statusMenuOpen = true }) {
+                            Icon(Icons.Filled.MoreVert, contentDescription = "Mais ações do terminal")
+                        }
+                        DropdownMenu(expanded = statusMenuOpen, onDismissRequest = { statusMenuOpen = false }) {
+                            DropdownMenuItem(
+                                text = { Text("Informações da sessão") },
+                                onClick = { statusMenuOpen = false; showSessionInfo = true }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Copiar saída completa") },
+                                onClick = {
+                                    statusMenuOpen = false
+                                    val all = session.emulator.allText()
+                                    clipboard.setText(AnnotatedString(all))
+                                    showMessage("Saída copiada (${all.length} caracteres)")
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Salvar saída em arquivo") },
+                                onClick = {
+                                    statusMenuOpen = false
+                                    scope.launch {
+                                        val saved = withContext(Dispatchers.IO) {
+                                            runCatching {
+                                                val f = java.io.File(
+                                                    DistroManager.homeDir(context),
+                                                    "saida-terminal.txt"
+                                                )
+                                                f.writeText(session.emulator.allText())
+                                                f.absolutePath
+                                            }.getOrNull()
+                                        }
+                                        if (saved != null) showMessage("Saída salva em $saved")
+                                        else showMessage("Não consegui salvar a saída")
+                                    }
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Reinstalar mini-distro") },
+                                onClick = { statusMenuOpen = false; showReinstallConfirm = true }
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -216,7 +284,7 @@ fun TerminalScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = selectedText!!.replace("\n", " ⏎ "),
+                        text = selectedText!!.replace("\n", " / "),
                         modifier = Modifier.weight(1f),
                         style = MaterialTheme.typography.bodySmall,
                         fontFamily = FontFamily.Monospace,
@@ -300,7 +368,12 @@ fun TerminalScreen(
                             Modifier.padding(24.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Text("🔌", style = MaterialTheme.typography.displaySmall)
+                            Icon(
+                                Icons.Filled.PowerSettingsNew,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(52.dp)
+                            )
                             Spacer(Modifier.height(8.dp))
                             Text("Sessão encerrada", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             if (session.exitCode != null) {
@@ -331,25 +404,84 @@ fun TerminalScreen(
             }
         }
 
-        // ---------------- rodape: fonte ----------------
-        Row(
-            Modifier.fillMaxWidth().padding(top = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(
-                "Arraste p/ rolar • segure p/ selecionar • pinça muda a fonte",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f)
-            )
-            TextButton(onClick = { onFontSizeChange(fontSizeSp - 1f) }) {
-                Text("A-", fontWeight = FontWeight.Bold)
+        // ---------------- rodape ----------------
+        Text(
+            "Arraste p/ rolar • segure p/ selecionar • pinça muda a fonte",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 6.dp)
+        )
+    }
+    if (showSessionInfo) {
+        val startedText = if (session.startedAtMillis > 0) {
+            java.text.SimpleDateFormat("dd/MM/yyyy HH:mm:ss", java.util.Locale.getDefault())
+                .format(java.util.Date(session.startedAtMillis))
+        } else "—"
+        AlertDialog(
+            onDismissRequest = { showSessionInfo = false },
+            title = { Text("Sessão do terminal") },
+            text = {
+                Column {
+                    SessionInfoRow("Shell", session.shellLabel)
+                    SessionInfoRow("Mini-distro", if (distroReady) "Instalada (BusyBox)" else "Não instalada")
+                    SessionInfoRow("HOME", DistroManager.homeDir(context).absolutePath)
+                    SessionInfoRow("PREFIX", DistroManager.prefixDir(context).absolutePath)
+                    SessionInfoRow("Tamanho", "${session.emulator.cols} x ${session.emulator.rows}")
+                    SessionInfoRow("Iniciada em", startedText)
+                    if (!session.running && session.exitCode != null) {
+                        SessionInfoRow("Código de saída", session.exitCode.toString())
+                    }
+                    if (!session.loadError.isNullOrEmpty()) {
+                        SessionInfoRow("Erro", session.loadError!!)
+                    }
+                }
+            },
+            confirmButton = {
+                Button(onClick = { showSessionInfo = false }) { Text("Fechar") }
             }
-            TextButton(onClick = { onFontSizeChange(fontSizeSp + 1f) }) {
-                Text("A+", fontWeight = FontWeight.Bold)
+        )
+    }
+
+    if (showReinstallConfirm) {
+        AlertDialog(
+            onDismissRequest = { showReinstallConfirm = false },
+            title = { Text("Reinstalar a mini-distro?") },
+            text = {
+                Text("O BusyBox e o pkg serao reinstalados e o terminal reinicia. Seus arquivos na HOME são mantidos.")
+            },
+            confirmButton = {
+                Button(onClick = {
+                    showReinstallConfirm = false
+                    installing = true
+                    installMessage = "Reinstalando a mini-distro..."
+                    scope.launch {
+                        val ok = withContext(Dispatchers.IO) {
+                            DistroManager.reinstall(context) { msg -> installMessage = msg }
+                        }
+                        distroReady = ok
+                        installing = false
+                        withContext(Dispatchers.IO) { session.restart() }
+                        showMessage(if (ok) "Mini-distro reinstalada" else "Falha ao reinstalar; usando o shell do Android")
+                    }
+                }) { Text("Reinstalar") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showReinstallConfirm = false }) { Text("Cancelar") }
             }
-        }
+        )
+    }
+}
+
+@Composable
+private fun SessionInfoRow(label: String, value: String) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        Text(
+            label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.width(120.dp)
+        )
+        Text(value, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
     }
 }
 
@@ -365,12 +497,13 @@ private fun ExtraKeysRow(
     data class Key(val label: String, val action: () -> Unit)
 
     val keys = listOf(
+        Key("enter") { onSend("\r") },
         Key("esc") { onSend("\u001B") },
         Key("tab") { onSend("\t") },
-        Key("↑") { onSend("\u001B[A") },
-        Key("↓") { onSend("\u001B[B") },
-        Key("→") { onSend("\u001B[C") },
-        Key("←") { onSend("\u001B[D") },
+        Key("Up") { onSend("\u001B[A") },
+        Key("Down") { onSend("\u001B[B") },
+        Key("Right") { onSend("\u001B[C") },
+        Key("Left") { onSend("\u001B[D") },
         Key("PgUp") { onSend("\u001B[5~") },
         Key("PgDn") { onSend("\u001B[6~") },
         Key("Home") { onSend("\u001B[H") },

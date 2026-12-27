@@ -29,7 +29,8 @@ object FileOps {
         val isDir: Boolean,
         val size: Long,
         val modified: Long,
-        val ext: String
+        val ext: String,
+        val childCount: Int = 0
     )
 
     fun extension(name: String): String {
@@ -46,7 +47,8 @@ object FileOps {
                 isDir = f.isDirectory,
                 size = if (f.isDirectory) -1L else f.length(),
                 modified = f.lastModified(),
-                ext = extension(f.name)
+                ext = extension(f.name),
+                childCount = if (f.isDirectory) runCatching { f.listFiles()?.size ?: 0 }.getOrDefault(0) else 0
             )
         }
         return when (sort) {

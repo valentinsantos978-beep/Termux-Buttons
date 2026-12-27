@@ -32,6 +32,15 @@ class ShellSession(private val appContext: Context) {
     var loadError by mutableStateOf<String?>(null)
         private set
 
+    var startedAtMillis by mutableStateOf(0L)
+        private set
+
+    var shellLabel by mutableStateOf("shell do Android")
+        private set
+
+    @Volatile
+    private var lastUsedBusybox: Boolean = false
+
     @Volatile
     private var fd: Int = -1
 
@@ -71,6 +80,10 @@ class ShellSession(private val appContext: Context) {
         runCatching { DistroManager.ensureInstalled(appContext) }
 
         val (argv, env) = DistroManager.shellCommand(appContext)
+        lastUsedBusybox = argv[0].endsWith("busybox")
+        shellLabel = if (lastUsedBusybox) "BusyBox sh" else "/system/bin/sh"
+        val startTs = System.currentTimeMillis()
+        startedAtMillis = startTs
         val cwd = DistroManager.homeDir(appContext).absolutePath
 
         val newFd = NativePty.nativeCreate(lastCols, lastRows, argv, env, cwd)
@@ -111,6 +124,20 @@ class ShellSession(private val appContext: Context) {
                     running = false
                     exitCode = code
                 }
+            }
+            // Morte rapida com 127 usando BusyBox = execve negado pela ROM.
+            // Marca o binario como quebrado e reinicia com /system/bin/sh.
+            val elapsed = System.currentTimeMillis() - startTs
+            if (generation == gen && lastUsedBusybox && code == 127 && elapsed < 4000) {
+                DistroManager.markBusyboxBroken(appContext)
+                emulator.feed(
+                    ("\r\n[Termux Buttons] O BusyBox nao executou neste aparelho (erro 127).\r\n" +
+                        "[Termux Buttons] Reiniciando com o shell do Android...\r\n").toByteArray(Charsets.UTF_8)
+                )
+                Thread({
+                    Thread.sleep(400)
+                    restart()
+                }, "pty-fallback").start()
             }
         }, "pty-reader-$gen")
         thread.isDaemon = true

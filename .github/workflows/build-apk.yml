@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       publish_release:
-        description: "Publicar APK em dist/ e na Release v1.0.0?"
+        description: "Publicar APK em dist/ e na Release v1.1.0?"
         type: boolean
         default: false
 
@@ -100,13 +100,13 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add dist/TermuxButtons.apk
-          git commit -m "APK 1.0.0 gerado pelo CI [skip ci]" || echo "sem mudancas no APK"
+          git commit -m "APK 1.1.0 gerado pelo CI [skip ci]" || echo "sem mudancas no APK"
           git push origin "HEAD:${GITHUB_REF_NAME}"
-          if gh release view v1.0.0 > /dev/null 2>&1; then
-            gh release delete v1.0.0 --yes --cleanup-tag || true
+          if gh release view v1.1.0 > /dev/null 2>&1; then
+            gh release delete v1.1.0 --yes --cleanup-tag || true
           fi
-          gh release create v1.0.0 dist/TermuxButtons.apk \
-            --title "Termux Buttons 1.0.0" \
+          gh release create v1.1.0 dist/TermuxButtons.apk \
+            --title "Termux Buttons 1.1.0" \
             --notes "Clone do Termux refeito do zero em Kotlin + Material 3 Expressive, com mini-distro Linux (BusyBox) embarcada.
 
           **3 abas**

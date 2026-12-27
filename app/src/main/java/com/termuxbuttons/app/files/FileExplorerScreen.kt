@@ -37,6 +37,23 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.Android
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.InsertDriveFile
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.Smartphone
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
@@ -147,6 +164,7 @@ fun FileExplorerScreen(
     clipboardState: FileClipboardState,
     onOpenInTerminal: (command: String) -> Unit,
     onSelectionCountChange: (Int) -> Unit,
+    onCurrentPathChange: (String) -> Unit,
     showMessage: (String) -> Unit
 ) {
     val context = LocalContext.current
@@ -199,6 +217,7 @@ fun FileExplorerScreen(
 
     LaunchedEffect(currentDir) {
         prefs.edit().putString("last_path", currentDir.absolutePath).apply()
+        onCurrentPathChange(currentDir.absolutePath)
     }
     LaunchedEffect(showHidden, sortMode, gridMode) {
         prefs.edit()
@@ -532,6 +551,8 @@ fun FileExplorerScreen(
         QuickRootsRow(currentDir) { navigateTo(it) }
 
         Spacer(Modifier.height(8.dp))
+        StorageStrip()
+        Spacer(Modifier.height(8.dp))
 
         // ---------------- caminho (breadcrumbs) + ferramentas ----------------
         Surface(
@@ -589,7 +610,10 @@ fun FileExplorerScreen(
                     Icon(Icons.Filled.Search, contentDescription = "Buscar nesta pasta")
                 }
                 IconButton(onClick = { gridMode = !gridMode }) {
-                    Text(if (gridMode) "☰" else "▦", style = MaterialTheme.typography.titleMedium)
+                    Icon(
+                        if (gridMode) Icons.Filled.List else Icons.Filled.GridView,
+                        contentDescription = if (gridMode) "Ver como lista" else "Ver como grade"
+                    )
                 }
                 IconButton(onClick = { sortDialogOpen = true }) {
                     Icon(Icons.Filled.Sort, contentDescription = "Ordenar")
@@ -693,6 +717,7 @@ fun FileExplorerScreen(
                     else showMessage("Selecione um unico item para propriedades")
                 },
                 onDelete = { deleteTargets = selectedFiles() },
+                onSelectAll = { selected = listing.map { it.file.absolutePath }.toSet() },
                 onClear = { selected = emptySet() }
             )
         } else if (clipboardState.isNotEmpty) {
@@ -733,7 +758,12 @@ fun FileExplorerScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
-                        Text("🔒", style = MaterialTheme.typography.displayMedium)
+                        Icon(
+                            Icons.Filled.Lock,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(72.dp)
+                        )
                         Spacer(Modifier.height(10.dp))
                         Text(
                             "Sem acesso a esta pasta",
@@ -768,7 +798,12 @@ fun FileExplorerScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
-                        Text(if (searchQuery.isNotEmpty()) "🔍" else "📂", style = MaterialTheme.typography.displayMedium)
+                        Icon(
+                            if (searchQuery.isNotEmpty()) Icons.Filled.Search else Icons.Filled.Folder,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(72.dp)
+                        )
                         Spacer(Modifier.height(10.dp))
                         Text(
                             if (searchQuery.isNotEmpty()) "Nada encontrado" else "Pasta vazia",
@@ -865,7 +900,7 @@ fun FileExplorerScreen(
                     onDelete = { menuForItem = null; deleteTargets = listOf(item.file) }
                 )
             } else {
-                menuForItem = null
+                LaunchedEffect(target) { menuForItem = null }
             }
         }
     }
@@ -1125,15 +1160,15 @@ fun FileExplorerScreen(
 private fun QuickRootsRow(currentDir: File, onNavigate: (File) -> Unit) {
     val context = LocalContext.current
     val roots = remember(context) {
-        val list = mutableListOf<Pair<String, File>>()
-        list.add("🏠 HOME" to DistroManager.homeDir(context))
-        list.add("📱 Interno" to File("/sdcard"))
-        list.add("⬇ Downloads" to Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS))
-        list.add("📄 Documentos" to Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS))
-        list.add("🖼 Imagens" to Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES))
-        list.add("🎥 Vídeos" to Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES))
-        list.add("🎵 Áudio" to Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC))
-        context.getExternalFilesDir(null)?.let { list.add("📦 Arquivos do app" to it) }
+        val list = mutableListOf<Triple<String, File, ImageVector>>()
+        list.add(Triple("HOME", DistroManager.homeDir(context), Icons.Filled.Home))
+        list.add(Triple("Interno", File("/sdcard"), Icons.Filled.Smartphone))
+        list.add(Triple("Downloads", Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), Icons.Filled.Download))
+        list.add(Triple("Documentos", Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS), Icons.Filled.Description))
+        list.add(Triple("Imagens", Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), Icons.Filled.Image))
+        list.add(Triple("Videos", Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), Icons.Filled.Movie))
+        list.add(Triple("Audio", Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), Icons.Filled.MusicNote))
+        context.getExternalFilesDir(null)?.let { list.add(Triple("App", it, Icons.Filled.Folder)) }
         list.filter { it.second.exists() }
     }
     LazyRow(
@@ -1141,7 +1176,7 @@ private fun QuickRootsRow(currentDir: File, onNavigate: (File) -> Unit) {
         modifier = Modifier.fillMaxWidth()
     ) {
         items(roots.size) { idx ->
-            val (label, dir) = roots[idx]
+            val (label, dir, icon) = roots[idx]
             val isCurrent = dir.absolutePath == currentDir.absolutePath
             Surface(
                 shape = MaterialTheme.shapes.extraLarge,
@@ -1149,37 +1184,96 @@ private fun QuickRootsRow(currentDir: File, onNavigate: (File) -> Unit) {
                 else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
                 modifier = Modifier.clickable { onNavigate(dir) }
             ) {
+                Row(
+                    Modifier.padding(start = 12.dp, end = 14.dp, top = 9.dp, bottom = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        icon,
+                        contentDescription = null,
+                        tint = if (isCurrent) MaterialTheme.colorScheme.onPrimaryContainer
+                        else MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        label,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (isCurrent) MaterialTheme.colorScheme.onPrimaryContainer
+                        else MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StorageStrip() {
+    val context = LocalContext.current
+    val stats = remember(context) {
+        runCatching {
+            val dir = File("/sdcard").takeIf { it.exists() } ?: context.filesDir
+            val stat = android.os.StatFs(dir.absolutePath)
+            val total = stat.totalBytes
+            val avail = stat.availableBytes
+            Triple(total, avail, if (total > 0) 1f - avail.toFloat() / total.toFloat() else 0f)
+        }.getOrNull()
+    } ?: return
+    val (total, avail, usedFraction) = stats
+    Surface(
+        shape = MaterialTheme.shapes.extraLarge,
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                Icons.Filled.Smartphone,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
                 Text(
-                    label,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
-                    style = MaterialTheme.typography.labelLarge
+                    "Armazenamento: ${FileOps.formatSize(avail)} livres de ${FileOps.formatSize(total)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1
+                )
+                Spacer(Modifier.height(5.dp))
+                androidx.compose.material3.LinearProgressIndicator(
+                    progress = { usedFraction.coerceIn(0f, 1f) },
+                    modifier = Modifier.fillMaxWidth().height(6.dp).clip(MaterialTheme.shapes.extraLarge)
                 )
             }
         }
     }
 }
 
-private data class KindIcon(val emoji: String, val color: Color)
+private data class KindIcon(val icon: ImageVector, val color: Color)
 
 private fun kindIcon(item: FileOps.Item): KindIcon {
-    if (item.isDir) return KindIcon("📁", Color(0xFFF59E0B))
+    if (item.isDir) return KindIcon(Icons.Filled.Folder, Color(0xFFF59E0B))
     return when (item.ext) {
-        "jpg", "jpeg", "png", "gif", "webp", "bmp", "svg", "heic" -> KindIcon("🖼️", Color(0xFF8B5CF6))
-        "mp4", "mkv", "avi", "mov", "webm", "3gp" -> KindIcon("🎥", Color(0xFFEF4444))
-        "mp3", "wav", "ogg", "flac", "m4a", "aac" -> KindIcon("🎵", Color(0xFFEC4899))
-        "zip", "rar", "7z", "tar", "gz", "tgz" -> KindIcon("📦", Color(0xFFF97316))
-        "apk" -> KindIcon("🤖", Color(0xFF22C55E))
-        "pdf" -> KindIcon("📕", Color(0xFFDC2626))
-        "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods" -> KindIcon("📘", Color(0xFF3B82F6))
+        "jpg", "jpeg", "png", "gif", "webp", "bmp", "svg", "heic" -> KindIcon(Icons.Filled.Image, Color(0xFF8B5CF6))
+        "mp4", "mkv", "avi", "mov", "webm", "3gp" -> KindIcon(Icons.Filled.Movie, Color(0xFFEF4444))
+        "mp3", "wav", "ogg", "flac", "m4a", "aac" -> KindIcon(Icons.Filled.MusicNote, Color(0xFFEC4899))
+        "zip", "rar", "7z", "tar", "gz", "tgz" -> KindIcon(Icons.Filled.Archive, Color(0xFFF97316))
+        "apk" -> KindIcon(Icons.Filled.Android, Color(0xFF22C55E))
+        "pdf" -> KindIcon(Icons.Filled.PictureAsPdf, Color(0xFFDC2626))
+        "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods" -> KindIcon(Icons.Filled.Description, Color(0xFF3B82F6))
         "txt", "md", "log", "json", "xml", "html", "htm", "csv", "sh", "py", "js", "ts",
         "java", "kt", "kts", "c", "h", "cpp", "css", "yml", "yaml", "ini", "conf" ->
-            KindIcon("📝", Color(0xFF06B6D4))
-        else -> if (item.file.canExecute()) KindIcon("⚙️", Color(0xFF64748B))
-        else KindIcon("📄", Color(0xFF94A3B8))
+            KindIcon(Icons.Filled.Code, Color(0xFF06B6D4))
+        else -> if (item.file.canExecute()) KindIcon(Icons.Filled.Build, Color(0xFF64748B))
+        else KindIcon(Icons.Filled.InsertDriveFile, Color(0xFF94A3B8))
     }
 }
 
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun FileListRow(
     item: FileOps.Item,
@@ -1240,10 +1334,7 @@ private fun FileListRow(
             )
             Text(
                 if (item.isDir) {
-                    val count = remember(item.file.path) {
-                        runCatching { item.file.listFiles()?.size ?: 0 }.getOrDefault(0)
-                    }
-                    "$count itens • ${FileOps.formatDate(item.modified)}"
+                    "${item.childCount} itens • ${FileOps.formatDate(item.modified)}"
                 } else {
                     "${FileOps.formatSize(item.size)} • ${FileOps.formatDate(item.modified)}"
                 },
@@ -1348,7 +1439,12 @@ private fun kindIconBox(kind: KindIcon) {
             .background(kind.color.copy(alpha = 0.18f)),
         contentAlignment = Alignment.Center
     ) {
-        Text(kind.emoji, style = MaterialTheme.typography.titleLarge)
+        Icon(
+            kind.icon,
+            contentDescription = null,
+            tint = kind.color,
+            modifier = Modifier.size(26.dp)
+        )
     }
 }
 
@@ -1366,6 +1462,7 @@ private fun SelectionActionBar(
     onZip: () -> Unit,
     onProperties: () -> Unit,
     onDelete: () -> Unit,
+    onSelectAll: () -> Unit,
     onClear: () -> Unit
 ) {
     Surface(
@@ -1392,6 +1489,7 @@ private fun SelectionActionBar(
                 Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
+                item { ActionPill(Icons.Filled.CheckCircle, "Tudo", onSelectAll) }
                 item { ActionPill(Icons.Filled.ContentCopy, "Copiar", onCopy) }
                 item { ActionPill(Icons.Filled.ContentCut, "Recortar", onCut) }
                 item { ActionPill(Icons.Filled.ContentPaste, "Colar", onPaste, enabled = canPaste) }

@@ -5,6 +5,7 @@ import android.os.Build
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.Paths
+import java.util.concurrent.TimeUnit
 
 /**
  * Instala e mantem a mini-distro embarcada no APK:
@@ -30,6 +31,52 @@ object DistroManager {
         val bb = busyboxFile(context)
         return bb.isFile && bb.canExecute() && markerFile(context).isFile &&
             runCatching { markerFile(context).readText().trim() }.getOrDefault("") == VERSION
+    }
+
+    private fun statePrefs(context: Context) =
+        context.getSharedPreferences("distro_state", Context.MODE_PRIVATE)
+
+    /** Marca o BusyBox como nao executavel neste aparelho (shell cai para /system/bin/sh). */
+    fun markBusyboxBroken(context: Context) {
+        statePrefs(context).edit()
+            .putBoolean("broken", true)
+            .putBoolean("verified", false)
+            .apply()
+    }
+
+    fun isBusyboxBroken(context: Context): Boolean =
+        statePrefs(context).getBoolean("broken", false)
+
+    /**
+     * Testa de verdade se o binario BusyBox consegue executar neste aparelho
+     * (Android 10+ bloqueia execve da pasta do app para targetSdk >= 29 ->
+     *  era a causa do erro 127). Resultado fica cacheado nas preferencias.
+     * BLOQUEANTE: chamar fora da main thread.
+     */
+    fun busyboxWorks(context: Context): Boolean {
+        val prefs = statePrefs(context)
+        if (prefs.getBoolean("broken", false)) return false
+        if (prefs.getBoolean("verified", false)) return busyboxFile(context).isFile
+        val bb = busyboxFile(context)
+        if (!bb.isFile) return false
+        return try {
+            val proc = ProcessBuilder(bb.absolutePath, "echo", "tb-ok")
+                .redirectErrorStream(true)
+                .start()
+            val out = proc.inputStream.bufferedReader().readText()
+            val finished = proc.waitFor(3, TimeUnit.SECONDS)
+            if (!finished) proc.destroy()
+            val ok = finished && proc.exitValue() == 0 && out.contains("tb-ok")
+            prefs.edit()
+                .putBoolean("verified", ok)
+                .putBoolean("broken", !ok)
+                .apply()
+            ok
+        } catch (_: Exception) {
+            // IOException no start(): execve negado neste aparelho/versao
+            prefs.edit().putBoolean("broken", true).putBoolean("verified", false).apply()
+            false
+        }
     }
 
     private fun assetAbi(): String {
@@ -82,7 +129,15 @@ object DistroManager {
             writeProfile(context)
 
             markerFile(context).writeText(VERSION)
-            onProgress("Mini-distro pronta!")
+            statePrefs(context).edit()
+                .putBoolean("verified", false)
+                .putBoolean("broken", false)
+                .apply()
+            if (busyboxWorks(context)) {
+                onProgress("Mini-distro pronta!")
+            } else {
+                onProgress("BusyBox nao executou neste aparelho; usando o shell do Android.")
+            }
             true
         } catch (t: Throwable) {
             onProgress("Erro ao instalar a mini-distro: ${t.message}")
@@ -195,7 +250,7 @@ object DistroManager {
         tmpDir(context).mkdirs()
         home.mkdirs()
         val busybox = busyboxFile(context)
-        val useBusybox = busybox.isFile && busybox.canExecute()
+        val useBusybox = busybox.isFile && busybox.canExecute() && !isBusyboxBroken(context)
         val argv = if (useBusybox) {
             arrayOf(busybox.absolutePath, "sh", "-i")
         } else {
@@ -223,7 +278,7 @@ object DistroManager {
 
     fun usingBusybox(context: Context): Boolean {
         val bb = busyboxFile(context)
-        return bb.isFile && bb.canExecute()
+        return bb.isFile && bb.canExecute() && !isBusyboxBroken(context)
     }
 
     private val SUPPORTED_ABIS = setOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86")

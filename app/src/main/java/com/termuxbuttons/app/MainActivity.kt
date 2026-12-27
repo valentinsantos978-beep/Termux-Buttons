@@ -11,9 +11,12 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -37,6 +40,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -55,9 +60,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.termuxbuttons.app.buttons.ActionButton
 import com.termuxbuttons.app.buttons.ButtonsScreen
 import com.termuxbuttons.app.buttons.ButtonsStore
 import com.termuxbuttons.app.files.FileClipboardState
@@ -112,6 +120,8 @@ private fun AppRoot(
     var tab by remember { mutableIntStateOf(0) }
     var filesSelectionCount by remember { mutableIntStateOf(0) }
     var dynamicColor by remember { mutableStateOf(prefs.getBoolean("dynamic_color", true)) }
+    var themeMode by remember { mutableIntStateOf(prefs.getInt("theme_mode", 0)) } // 0 sistema, 1 claro, 2 escuro
+    var filesPathLabel by remember { mutableStateOf("") }
     var showExtraKeys by remember { mutableStateOf(prefs.getBoolean("extra_keys", true)) }
     var useWakelock by remember { mutableStateOf(prefs.getBoolean("wakelock", false)) }
     var fontSizeSp by remember { mutableStateOf(prefs.getFloat("font_sp", 13.5f)) }
@@ -168,7 +178,15 @@ private fun AppRoot(
         }
     }
 
-    TermuxButtonsTheme(dynamicColor = dynamicColor) {
+    val systemDark = isSystemInDarkTheme()
+    val effectiveDark = when (themeMode) {
+        1 -> false
+        2 -> true
+        else -> systemDark
+    }
+    val wideScreen = LocalConfiguration.current.screenWidthDp >= 600
+
+    TermuxButtonsTheme(darkTheme = effectiveDark, dynamicColor = dynamicColor) {
         Scaffold(
             topBar = {
                 TopAppBar(
@@ -186,11 +204,13 @@ private fun AppRoot(
                             Text(
                                 when (tab) {
                                     0 -> "mini-distro Linux • terminal real"
-                                    1 -> "estilo ZArchiver"
+                                    1 -> filesPathLabel.ifBlank { "estilo ZArchiver" }
                                     else -> "comandos em um toque"
                                 },
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                             )
                         }
                     },
@@ -203,6 +223,7 @@ private fun AppRoot(
             },
             snackbarHost = { SnackbarHost(snackbarHostState) },
             bottomBar = {
+              if (!wideScreen) {
                 NavigationBar {
                     NavigationBarItem(
                         selected = tab == 0,
@@ -243,12 +264,88 @@ private fun AppRoot(
                         label = { Text("Botões") }
                     )
                 }
+              }
             }
         ) { padding ->
             Box(Modifier.fillMaxSize().padding(padding)) {
-                when (tab) {
-                    0 -> TerminalScreen(
+                if (wideScreen) {
+                    Row(Modifier.fillMaxSize()) {
+                        NavigationRail {
+                            Spacer(Modifier.height(12.dp))
+                            NavigationRailItem(
+                                selected = tab == 0,
+                                onClick = { tab = 0 },
+                                icon = { Icon(Icons.Filled.Terminal, contentDescription = "Terminal") },
+                                label = { Text("Terminal") }
+                            )
+                            NavigationRailItem(
+                                selected = tab == 1,
+                                onClick = { tab = 1 },
+                                icon = {
+                                    androidx.compose.material3.BadgedBox(
+                                        badge = {
+                                            if (filesSelectionCount > 0) {
+                                                Badge { Text(filesSelectionCount.toString()) }
+                                            }
+                                        }
+                                    ) {
+                                        Icon(Icons.Filled.Folder, contentDescription = "Arquivos")
+                                    }
+                                },
+                                label = { Text("Arquivos") }
+                            )
+                            NavigationRailItem(
+                                selected = tab == 2,
+                                onClick = { tab = 2 },
+                                icon = {
+                                    androidx.compose.material3.BadgedBox(
+                                        badge = {
+                                            if (buttonsStore.buttons.isNotEmpty()) {
+                                                Badge { Text(buttonsStore.buttons.size.toString()) }
+                                            }
+                                        }
+                                    ) {
+                                        Icon(Icons.Filled.Apps, contentDescription = "Botões")
+                                    }
+                                },
+                                label = { Text("Botões") }
+                            )
+                        }
+                        Box(Modifier.weight(1f).fillMaxHeight()) {
+                            TabBody(
+                                tab = tab,
+                                session = session,
+                                buttonsStore = buttonsStore,
+                                fileClipboard = fileClipboard,
+                                fontSizeSp = fontSizeSp,
+                                onFontSizeChange = { newSize ->
+                                    val clamped = newSize.coerceIn(9f, 26f)
+                                    fontSizeSp = clamped
+                                    prefs.edit().putFloat("font_sp", clamped).apply()
+                                },
+                                showExtraKeys = showExtraKeys,
+                                onOpenInTerminal = { command ->
+                                    tab = 0
+                                    session.sendCommand(command)
+                                    showMessage("Comando enviado ao terminal")
+                                },
+                                onRunButton = { button: ActionButton ->
+                                    tab = 0
+                                    session.sendCommand(button.command, execute = button.addNewline)
+                                    showMessage("\"${button.name}\" → terminal")
+                                },
+                                onSelectionCountChange = { filesSelectionCount = it },
+                                onCurrentPathChange = { filesPathLabel = it },
+                                showMessage = showMessage
+                            )
+                        }
+                    }
+                } else {
+                    TabBody(
+                        tab = tab,
                         session = session,
+                        buttonsStore = buttonsStore,
+                        fileClipboard = fileClipboard,
                         fontSizeSp = fontSizeSp,
                         onFontSizeChange = { newSize ->
                             val clamped = newSize.coerceIn(9f, 26f)
@@ -256,25 +353,18 @@ private fun AppRoot(
                             prefs.edit().putFloat("font_sp", clamped).apply()
                         },
                         showExtraKeys = showExtraKeys,
-                        showMessage = showMessage
-                    )
-                    1 -> FileExplorerScreen(
-                        clipboardState = fileClipboard,
                         onOpenInTerminal = { command ->
                             tab = 0
                             session.sendCommand(command)
                             showMessage("Comando enviado ao terminal")
                         },
-                        onSelectionCountChange = { filesSelectionCount = it },
-                        showMessage = showMessage
-                    )
-                    else -> ButtonsScreen(
-                        store = buttonsStore,
-                        onRunButton = { button ->
+                        onRunButton = { button: ActionButton ->
                             tab = 0
                             session.sendCommand(button.command, execute = button.addNewline)
                             showMessage("\"${button.name}\" → terminal")
                         },
+                        onSelectionCountChange = { filesSelectionCount = it },
+                        onCurrentPathChange = { filesPathLabel = it },
                         showMessage = showMessage
                     )
                 }
@@ -287,6 +377,34 @@ private fun AppRoot(
                 title = { Text("Configurações") },
                 text = {
                     Column(Modifier.verticalScroll(rememberScrollState())) {
+                        Text("Tema", style = MaterialTheme.typography.bodyLarge)
+                        Spacer(Modifier.height(6.dp))
+                        Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                            listOf(0 to "Sistema", 1 to "Claro", 2 to "Escuro").forEach { (mode, label) ->
+                                val selected = themeMode == mode
+                                androidx.compose.material3.Surface(
+                                    shape = MaterialTheme.shapes.extraLarge,
+                                    color = if (selected) MaterialTheme.colorScheme.primaryContainer
+                                    else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                                    modifier = Modifier.weight(1f).clickable {
+                                        themeMode = mode
+                                        prefs.edit().putInt("theme_mode", mode).apply()
+                                    }
+                                ) {
+                                    Text(
+                                        label,
+                                        modifier = Modifier.padding(vertical = 10.dp),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                                        color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+                                        else MaterialTheme.colorScheme.onSurface,
+                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(14.dp))
                         SettingSwitchRow(
                             title = "Cor dinâmica (Material You)",
                             subtitle = "Usa as cores do papel de parede (Android 12+)",
@@ -452,6 +570,44 @@ private fun AppRoot(
                 }
             )
         }
+    }
+}
+
+@Composable
+private fun TabBody(
+    tab: Int,
+    session: ShellSession,
+    buttonsStore: ButtonsStore,
+    fileClipboard: FileClipboardState,
+    fontSizeSp: Float,
+    onFontSizeChange: (Float) -> Unit,
+    showExtraKeys: Boolean,
+    onOpenInTerminal: (String) -> Unit,
+    onRunButton: (ActionButton) -> Unit,
+    onSelectionCountChange: (Int) -> Unit,
+    onCurrentPathChange: (String) -> Unit,
+    showMessage: (String) -> Unit
+) {
+    when (tab) {
+        0 -> TerminalScreen(
+            session = session,
+            fontSizeSp = fontSizeSp,
+            onFontSizeChange = onFontSizeChange,
+            showExtraKeys = showExtraKeys,
+            showMessage = showMessage
+        )
+        1 -> FileExplorerScreen(
+            clipboardState = fileClipboard,
+            onOpenInTerminal = onOpenInTerminal,
+            onSelectionCountChange = onSelectionCountChange,
+            onCurrentPathChange = onCurrentPathChange,
+            showMessage = showMessage
+        )
+        else -> ButtonsScreen(
+            store = buttonsStore,
+            onRunButton = onRunButton,
+            showMessage = showMessage
+        )
     }
 }
 

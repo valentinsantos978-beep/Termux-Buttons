@@ -170,6 +170,23 @@ class TerminalEmulator(initialCols: Int = 80, initialRows: Int = 24) {
         }
     }
 
+    /** Texto completo (historico + tela) para copiar/salvar a saida. */
+    fun allText(): String = synchronized(lock) {
+        val sb = StringBuilder()
+        val total = history.size + rows
+        for (idx in 0 until total) {
+            val line = lineAt(idx) ?: continue
+            var end = line.cells.size - 1
+            while (end >= 0 && line.cells[end].ch == 0x20) end--
+            for (i in 0..end) {
+                val ch = line.cells[i].ch
+                if (ch > 0) sb.appendCodePoint(ch)
+            }
+            if (idx < total - 1 && !line.wrapped) sb.append('\n')
+        }
+        sb.toString()
+    }
+
     fun feed(data: ByteArray, offset: Int = 0, length: Int = data.size) {
         if (length <= 0) return
         val decoded = decodeUtf8(data, offset, length)

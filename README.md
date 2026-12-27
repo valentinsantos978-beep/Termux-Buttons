@@ -3,13 +3,13 @@
 Um clone do Termux refeito do zero, em Kotlin + Jetpack Compose (Material 3 Expressive),
 com **3 abas**: **Terminal**, **Arquivos** (estilo ZArchiver) e **Botões** programáveis.
 
-- 📦 **APK completo e instalável** — baixa em _Releases_ (`TermuxButtons.apk`) ou
+-  **APK completo e instalável** — baixa em _Releases_ (`TermuxButtons.apk`) ou
   no artefato da aba _Actions_ do GitHub.
-- 🐧 **Mini-distro Linux embutida** — BusyBox estático (sh + coreutils) já dentro
+-  **Mini-distro Linux embutida** — BusyBox estático (sh + coreutils) já dentro
   do APK, instalado na primeira abertura. Nada de shell de brinquedo: é um
   **PTY real** (JNI com `openpty` + `setsid` + `TIOCSCTTY`), então funcionam
   `vi`/`top`/redirecionamentos/sinais (Ctrl+C de verdade) como num Linux de verdade.
-- 🔐 Pede permissões de arquivos (mídia, todos os arquivos, pasta via SAF),
+-  Pede permissões de arquivos (mídia, todos os arquivos, pasta via SAF),
   notificações e otimização de bateria numa folha inicial, com status visível.
 
 ## As 3 abas
@@ -36,8 +36,9 @@ com **3 abas**: **Terminal**, **Arquivos** (estilo ZArchiver) e **Botões** prog
   arquivos), copiar caminho/nome, extrair `.zip`/`.tar.gz` aqui, etc.
 - Operações longas mostram progresso e podem ser canceladas.
 
-### 3. Botões
-- Grade de botões personalizados (nome, comando, emoji e cor) persistidos no aparelho.
+### 3. Botões (organizados em pastas)
+- Grade de botões personalizados (nome, comando, ícone Material e cor) persistidos no aparelho.
+- **Pastas**: organize tudo em pastas (chips no topo da aba) — crie, renomeie, exclua e mova botões entre pastas pelo menu. A FAB cria o botão já dentro da pasta selecionada.
 - **Toque → troca para o Terminal e executa o comando na hora**
   (com ou sem Enter final; opcionalmente pedindo confirmação antes).
 - Segurar (ou toque no ⋮) abre o menu: executar, editar, duplicar, copiar comando, excluir.

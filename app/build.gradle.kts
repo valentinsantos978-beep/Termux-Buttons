@@ -12,9 +12,11 @@ android {
     defaultConfig {
         applicationId = "com.termuxbuttons.app"
         minSdk = 26
-        targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        // 28 de proposito: Android 10+ bloqueia execve() da pasta do app
+        // para apps com targetSdk >= 29 (o shell morria com erro 127).
+        targetSdk = 28
+        versionCode = 2
+        versionName = "1.1.0"
 
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86")

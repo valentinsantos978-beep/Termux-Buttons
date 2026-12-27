@@ -14,16 +14,9 @@ PS1='\e[01;32muser@termux-buttons\e[00m:\e[01;34m\w\e[00m\$ '
 
 if [ -z "$TB_BANNER_SHOWN" ]; then
     export TB_BANNER_SHOWN=1
-    printf '\033[01;32m'
-    cat <<'EOF'
- _____                              ____        _
-|_   _|__ _ __ ___  _ __ _   _    | __ ) _   _| |_ ___
-  | |/ _ \ '__/ _ \| '__| | | |   |  _ \| | | | __/ _ \
-  | |  __/ | | (_) | |  | |_| |   | |_) | |_| | ||  __/
-  |_|\___|_|  \___/|_|   \__,_|   |____/ \__,_|\__\___|
-EOF
+    printf '\033[01;32mTermux Buttons\033[00m\n'
     printf '\033[00m'
-    echo " Termux Buttons 1.0 - mini-distro Linux (BusyBox) pronta."
+    echo " Mini-distro Linux (BusyBox) pronta - v1.1.0"
     echo " Digite  pkg help  para gerenciar programas. Explore a aba Arquivos!"
     echo
 fi
