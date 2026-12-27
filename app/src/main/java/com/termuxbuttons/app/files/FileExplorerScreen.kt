@@ -1274,6 +1274,7 @@ private fun kindIcon(item: FileOps.Item): KindIcon {
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun FileListRow(
     item: FileOps.Item,
