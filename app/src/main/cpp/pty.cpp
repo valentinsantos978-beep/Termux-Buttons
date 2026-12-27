@@ -44,6 +44,34 @@ static bool lookup(int token, Entry &out) {
     return true;
 }
 
+
+#ifndef TIOCGPTN
+#define TIOCGPTN 0x80045430
+#endif
+#ifndef TIOCSPTLCK
+#define TIOCSPTLCK 0x40045431
+#endif
+
+// openpty() proprio usando /dev/ptmx: nao depende do simbolo openpty da
+// bionic (indisponivel/irregular em alguns niveis de API). Padrao usado
+// por terminais Android maduros (impl. manual de posix_openpt+unlockpt).
+static int tb_openpty(int *masterOut, int *slaveOut, struct winsize *ws) {
+    int master = open("/dev/ptmx", O_RDWR | O_NOCTTY | O_CLOEXEC);
+    if (master < 0) return -1;
+    int unlock = 0;
+    if (ioctl(master, TIOCSPTLCK, &unlock) < 0) { close(master); return -1; }
+    unsigned int ptyNum = 0;
+    if (ioctl(master, TIOCGPTN, &ptyNum) < 0) { close(master); return -1; }
+    char slavePath[64];
+    snprintf(slavePath, sizeof(slavePath), "/dev/pts/%u", ptyNum);
+    int slave = open(slavePath, O_RDWR | O_NOCTTY | O_CLOEXEC);
+    if (slave < 0) { close(master); return -1; }
+    if (ws != nullptr) ioctl(master, TIOCSWINSZ, ws);
+    *masterOut = master;
+    *slaveOut = slave;
+    return 0;
+}
+
 static std::vector<std::string> toStrings(JNIEnv *env, jobjectArray arr) {
     std::vector<std::string> out;
     if (arr == nullptr) return out;
@@ -79,7 +107,7 @@ Java_com_termuxbuttons_app_terminal_NativePty_nativeCreate(
     memset(&ws, 0, sizeof(ws));
     ws.ws_col = (unsigned short) (cols > 0 ? cols : 80);
     ws.ws_row = (unsigned short) (rows > 0 ? rows : 24);
-    if (openpty(&master, &slave, nullptr, nullptr, &ws) != 0) return -1;
+    if (tb_openpty(&master, &slave, &ws) != 0) return -1;
 
     // Termios saneado no slave: modo canonico + echo (o shell ajusta depois).
     struct termios tio;
