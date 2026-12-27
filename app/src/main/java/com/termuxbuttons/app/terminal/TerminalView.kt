@@ -577,8 +577,8 @@ class TerminalView(context: Context, val emulator: TerminalEmulator) : android.v
                 KeyEvent.KEYCODE_DPAD_CENTER -> wrap("\r")
                 KeyEvent.KEYCODE_PAGE_UP -> wrap("\u001B[5~")
                 KeyEvent.KEYCODE_PAGE_DOWN -> wrap("\u001B[6~")
-                KeyEvent.KEYCODE_HOME -> wrap("\u001B[H")
-                KeyEvent.KEYCODE_END -> wrap("\u001B[F")
+                KeyEvent.KEYCODE_MOVE_HOME -> wrap("\u001B[H")
+                KeyEvent.KEYCODE_MOVE_END -> wrap("\u001B[F")
                 KeyEvent.KEYCODE_INSERT -> wrap("\u001B[2~")
                 KeyEvent.KEYCODE_F1 -> wrap("\u001BOP")
                 KeyEvent.KEYCODE_F2 -> wrap("\u001BOb".replace("b", "Q")) // ESC O Q
@@ -659,12 +659,13 @@ internal class TerminalInputConnection(private val view: TerminalView) :
         return true
     }
 
-    override fun deleteSurroundingText(beforeLength: Int, afterLength: Int) {
+    override fun deleteSurroundingText(beforeLength: Int, afterLength: Int): Boolean {
         if (beforeLength > 0) {
             view.sendBytes(ByteArray(beforeLength) { 0x7F })
             view.scrollToBottom()
         }
         // afterLength ignorado: terminal nao tem "texto depois do cursor" editavel
+        return true
     }
 
     override fun sendKeyEvent(event: KeyEvent): Boolean {
